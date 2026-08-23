@@ -13,6 +13,7 @@ import {
   saveMediaSlot, deleteMediaSlot,
   addGalleryImage, updateGalleryImage, deleteGalleryImage,
 } from "@/lib/content.functions";
+import { uploadMediaFile } from "@/lib/media.functions";
 import { DEFAULT_CONTENT, SECTION_KEYS, SECTION_LABELS, MEDIA_SLOTS } from "@/lib/site-content-defaults";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
