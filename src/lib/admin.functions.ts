@@ -104,6 +104,11 @@ export const setUserAdmin = createServerFn({ method: "POST" })
       await supabaseAdmin.from("user_roles").insert({ user_id: data.id, role: "admin" });
     } else {
       await supabaseAdmin.from("user_roles").delete().eq("user_id", data.id).eq("role", "admin");
+      // Keep booking access for demoted admins (staff role manages reservations).
+      await supabaseAdmin.from("user_roles").upsert(
+        { user_id: data.id, role: "staff" },
+        { onConflict: "user_id,role", ignoreDuplicates: true },
+      );
     }
     return { ok: true };
   });
