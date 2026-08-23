@@ -1,38 +1,24 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { syncBookingsToSheet } from "./bookings-sync.server";
 
 export type ReservedRange = { check_in: string; check_out: string };
 
+// Public availability for the booking calendar. Runs server-side and returns
+// ONLY the booked date ranges — never guest names, phones, notes or costs.
 export const listReservedRanges = createServerFn({ method: "GET" }).handler(async (): Promise<ReservedRange[]> => {
   try {
-    const url = process.env.SUPABASE_URL;
-    const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-    if (!url || !key) {
-      console.error("[listReservedRanges] Missing SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY on server");
-      return [];
-    }
-    const sb = createClient<Database>(url, key, {
-      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-      global: {
-        fetch: (input, init) => {
-          const headers = new Headers(init?.headers);
-          if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`) {
-            headers.delete("Authorization");
-          }
-          headers.set("apikey", key);
-          return fetch(input, { ...init, headers });
-        },
-      },
-    });
-    const { data, error } = await (sb as any).rpc("get_reserved_ranges");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("bookings")
+      .select("check_in,check_out")
+      .in("status", ["new", "contacted", "confirmed"])
+      .gte("check_out", new Date().toISOString());
     if (error) {
-      console.error("[listReservedRanges] rpc get_reserved_ranges:", error.message);
+      console.error("[listReservedRanges] query failed:", error.message);
       return [];
     }
-    return (data ?? []) as ReservedRange[];
+    return (data ?? []).map((r) => ({ check_in: r.check_in, check_out: r.check_out }));
   } catch (e) {
     console.error("[listReservedRanges] unexpected failure:", e);
     return [];
