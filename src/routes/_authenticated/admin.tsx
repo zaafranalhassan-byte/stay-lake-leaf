@@ -593,13 +593,29 @@ function InlineSlotUploader({ slot, bundle, compact }: { slot: string; bundle: B
 
 /* ================= MEDIA UPLOADER ================= */
 
-function uploadToBucket(file: File, prefix: string): Promise<string> {
-  const ext = file.name.split(".").pop() || "jpg";
-  const path = `${prefix}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  return supabase.storage.from("site-media").upload(path, file, { cacheControl: "3600", upsert: false }).then((res) => {
-    if (res.error) throw new Error(res.error.message);
-    return `/api/public/media/${path}`;
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read the selected file"));
+    reader.onload = () => {
+      const result = String(reader.result ?? "");
+      const comma = result.indexOf(",");
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.readAsDataURL(file);
   });
+}
+
+async function uploadToBucket(file: File, prefix: string): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("Please choose an image file");
+  if (file.size > MAX_UPLOAD_BYTES) throw new Error("Image is too large (max 10 MB)");
+  const base64 = await fileToBase64(file);
+  const res = await uploadMediaFile({
+    data: { prefix, contentType: file.type || "image/jpeg", base64 },
+  });
+  return res.url;
 }
 
 function MediaPanel() {
