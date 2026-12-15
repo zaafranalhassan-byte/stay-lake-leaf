@@ -12,7 +12,7 @@ const searchSchema = z.object({ redirect: z.string().optional() });
 
 export const Route = createFileRoute("/auth")({
   validateSearch: searchSchema,
-  head: () => ({ meta: [{ title: "Admin sign in — Lake Leaf" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Sign in — Stay Lake Leaf" }, { name: "description", content: "Sign in to manage Stay Lake Leaf bookings." }, { property: "og:title", content: "Sign in — Stay Lake Leaf" }, { property: "og:description", content: "Sign in to manage Stay Lake Leaf bookings." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: AuthPage,
 });
 

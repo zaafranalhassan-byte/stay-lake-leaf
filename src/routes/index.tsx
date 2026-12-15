@@ -20,6 +20,7 @@ import sunrise from "@/assets/sunrise.jpg";
 import exterior from "@/assets/exterior.jpg";
 import { getSiteContent } from "@/lib/content.functions";
 import { listReservedRanges, type ReservedRange } from "@/lib/bookings.functions";
+import { bookedDays } from "@/lib/booking-dates";
 
 const ICONS: Record<string, LucideIcon> = {
   Leaf, Waves, Sailboat, Flame, Mountain, Sun, Wifi, Wind, Utensils, Refrigerator,
@@ -57,7 +58,7 @@ export const Route = createFileRoute("/")({
       context.queryClient.ensureQueryData(reservedQuery()),
     ]);
   },
-  head: () => ({ meta: [] }),
+  head: () => ({ meta: [{ title: "Stay Lake Leaf — Kaptai Lake Vacation Stay" }, { name: "description", content: "Reserve the entire Stay Lake Leaf property on Kaptai Lake and explore photos, amenities, and availability." }, { property: "og:title", content: "Stay Lake Leaf — Kaptai Lake Vacation Stay" }, { property: "og:description", content: "Reserve the entire Stay Lake Leaf property on Kaptai Lake and explore photos, amenities, and availability." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: LakeLeafLanding,
 });
 
@@ -422,9 +423,7 @@ function Availability({ bundle }: { bundle: ContentBundle }) {
     const y = view.getFullYear();
     const m = view.getMonth();
     for (const r of ranges as ReservedRange[]) {
-      const start = new Date(r.check_in);
-      const end = new Date(r.check_out);
-      for (let d = new Date(start); d < end; d.setDate(d.getDate() + 1)) {
+      for (const d of bookedDays(r.check_in, r.check_out)) {
         if (d.getFullYear() === y && d.getMonth() === m) set.add(d.getDate());
       }
     }

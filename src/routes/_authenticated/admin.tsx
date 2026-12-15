@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
+import { bookedDays, checkoutForCheckIn } from "@/lib/booking-dates";
 import { checkAdmin, listUsers, createViewerUser, deleteManagedUser, setUserAdmin, type ManagedUser } from "@/lib/admin.functions";
 import {
   listBookings, upsertBooking, deleteBooking,
@@ -29,7 +30,7 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin")({
-  head: () => ({ meta: [{ title: "Admin — Lake Leaf" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Admin — Stay Lake Leaf" }, { name: "description", content: "Manage Stay Lake Leaf reservations and property content." }, { property: "og:title", content: "Admin — Stay Lake Leaf" }, { property: "og:description", content: "Manage Stay Lake Leaf reservations and property content." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: AdminPage,
 });
 
@@ -172,7 +173,7 @@ function BookingsPanel({ canDelete = true }: { canDelete?: boolean } = {}) {
     // Include any booking whose stay overlaps the visible month
     const monthStart = new Date(view.getFullYear(), view.getMonth(), 1);
     const monthEnd = new Date(view.getFullYear(), view.getMonth() + 1, 1);
-    return bookings.filter((b) => new Date(b.check_in) < monthEnd && new Date(b.check_out) > monthStart);
+    return bookings.filter((b) => new Date(b.check_in) < monthEnd && (new Date(b.check_out) > monthStart || (new Date(b.check_in).getTime() === new Date(b.check_out).getTime() && new Date(b.check_in) >= monthStart)));
   }, [bookings, showAllMonths, viewKey]);
 
   const cells: (string | null)[] = [];
@@ -185,15 +186,11 @@ function BookingsPanel({ canDelete = true }: { canDelete?: boolean } = {}) {
   const bookingsByDay = useMemo(() => {
     const map = new Map<string, Booking[]>();
     for (const b of bookings) {
-      const start = new Date(b.check_in);
-      const end = new Date(b.check_out);
-      const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-      while (cursor < end) {
+      for (const cursor of bookedDays(b.check_in, b.check_out)) {
         const key = localDayKey(cursor);
         const arr = map.get(key) ?? [];
         arr.push(b);
         map.set(key, arr);
-        cursor.setDate(cursor.getDate() + 1);
       }
     }
     return map;
@@ -316,8 +313,8 @@ function BookingsPanel({ canDelete = true }: { canDelete?: boolean } = {}) {
           <div className="space-y-4">
             <div><Label>Guest name</Label><Input value={form.guest_name} onChange={(e) => setForm({ ...form, guest_name: e.target.value })} maxLength={200} /></div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>Check-in</Label><Input type="datetime-local" value={form.check_in} onChange={(e) => setForm({ ...form, check_in: e.target.value })} /></div>
-              <div><Label>Check-out</Label><Input type="datetime-local" value={form.check_out} onChange={(e) => setForm({ ...form, check_out: e.target.value })} /></div>
+              <div><Label>Check-in</Label><Input type="datetime-local" value={form.check_in} onChange={(e) => setForm({ ...form, check_in: e.target.value, check_out: checkoutForCheckIn(e.target.value, form.check_out) })} /></div>
+              <div><Label>Check-out</Label><Input type="datetime-local" min={form.check_in} value={form.check_out} onChange={(e) => setForm({ ...form, check_out: e.target.value })} /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><Label>Total guests</Label><Input type="number" min={1} value={form.total_guests} onChange={(e) => setForm({ ...form, total_guests: Number(e.target.value) })} /></div>
@@ -791,7 +788,7 @@ function ViewerBookings({ onSignOut }: { onSignOut: () => void }) {
     if (showAllMonths) return bookings;
     const monthStart = new Date(view.getFullYear(), view.getMonth(), 1);
     const monthEnd = new Date(view.getFullYear(), view.getMonth() + 1, 1);
-    return bookings.filter((b) => new Date(b.check_in) < monthEnd && new Date(b.check_out) > monthStart);
+    return bookings.filter((b) => new Date(b.check_in) < monthEnd && (new Date(b.check_out) > monthStart || (new Date(b.check_in).getTime() === new Date(b.check_out).getTime() && new Date(b.check_in) >= monthStart)));
   }, [bookings, showAllMonths, viewKey]);
 
   const cells: (string | null)[] = [];
@@ -804,10 +801,8 @@ function ViewerBookings({ onSignOut }: { onSignOut: () => void }) {
   const bookingsByDay = useMemo(() => {
     const map = new Map<string, Booking[]>();
     for (const b of bookings) {
-      const start = new Date(b.check_in);
-      const end = new Date(b.check_out);
-      for (let d = new Date(start); d < end; d.setDate(d.getDate() + 1)) {
-        const key = d.toISOString().slice(0, 10);
+      for (const d of bookedDays(b.check_in, b.check_out)) {
+        const key = localDayKey(d);
         const arr = map.get(key) ?? [];
         arr.push(b);
         map.set(key, arr);

@@ -29,6 +29,10 @@ export const Route = createFileRoute("/gallery")({
     meta: [
       { title: "Gallery — Lake Leaf Nature Stay" },
       { name: "description", content: "Photos of Lake Leaf Nature Stay on Kaptai Lake — cottage, rooftop, kayaks, campfires and long views over the water." },
+      { property: "og:title", content: "Gallery — Stay Lake Leaf" },
+      { property: "og:description", content: "Explore photos of Stay Lake Leaf on Kaptai Lake." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: GalleryPage,
