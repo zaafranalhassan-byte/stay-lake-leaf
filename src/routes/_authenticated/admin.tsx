@@ -3,7 +3,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { bookedDays, checkoutForCheckIn } from "@/lib/booking-dates";
+import { bookedDays, checkoutForCheckIn, stayDayCount, formatDhakaStay, formatDhakaDate, toDhakaInput, fromDhakaInput, calendarDate } from "@/lib/booking-dates";
+import { BookingDateInput } from "@/components/booking-date-input";
 import { checkAdmin, listUsers, createViewerUser, deleteManagedUser, setUserAdmin, type ManagedUser } from "@/lib/admin.functions";
 import {
   listBookings, upsertBooking, deleteBooking,
@@ -131,21 +132,19 @@ type FormState = {
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const toLocalInput = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : v);
-const formatStay = (iso: string) => {
-  const d = new Date(iso);
-  return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const toLocalInput = toDhakaInput;
+const fromLocalInput = fromDhakaInput;
+const formatStay = formatDhakaStay;
+const dayCountLabel = (checkIn: string, checkOut: string) => {
+  const count = stayDayCount(checkIn, checkOut);
+  return `${count} day${count === 1 ? "" : "s"}`;
 };
 const localDayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 const emptyForm = (dayIso?: string): FormState => {
-  const base = dayIso ? new Date(dayIso + "T15:00:00") : (() => { const n = new Date(); n.setHours(15, 0, 0, 0); return n; })();
-  const out = new Date(base); out.setDate(out.getDate() + 1); out.setHours(11, 0, 0, 0);
-  return { guest_name: "", total_guests: 2, check_in: toLocalInput(base.toISOString()), check_out: toLocalInput(out.toISOString()), phone: "", notes: "", cost: "", status: "confirmed" };
+  const key = dayIso ?? toDhakaInput(new Date().toISOString()).slice(0, 10);
+  const out = calendarDate(key); out.setDate(out.getDate() + 1);
+  return { guest_name: "", total_guests: 2, check_in: `${key}T15:00`, check_out: `${localDayKey(out)}T11:00`, phone: "", notes: "", cost: "", status: "confirmed" };
 };
 
 function BookingsPanel({ canDelete = true }: { canDelete?: boolean } = {}) {
@@ -161,7 +160,7 @@ function BookingsPanel({ canDelete = true }: { canDelete?: boolean } = {}) {
   const [form, setForm] = useState<FormState>(emptyForm());
   const [showAllMonths, setShowAllMonths] = useState(false);
 
-  const today = useMemo(() => new Date(), []);
+  const today = useMemo(() => calendarDate(new Date().toISOString()), []);
   const view = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
   const monthLabel = view.toLocaleString("en-US", { month: "long", year: "numeric" });
   const viewKey = `${view.getFullYear()}-${String(view.getMonth() + 1).padStart(2, "0")}`;
@@ -173,7 +172,7 @@ function BookingsPanel({ canDelete = true }: { canDelete?: boolean } = {}) {
     // Include any booking whose stay overlaps the visible month
     const monthStart = new Date(view.getFullYear(), view.getMonth(), 1);
     const monthEnd = new Date(view.getFullYear(), view.getMonth() + 1, 1);
-    return bookings.filter((b) => new Date(b.check_in) < monthEnd && (new Date(b.check_out) > monthStart || (new Date(b.check_in).getTime() === new Date(b.check_out).getTime() && new Date(b.check_in) >= monthStart)));
+    return bookings.filter((b) => bookedDays(b.check_in, b.check_out).some((day) => day >= monthStart && day < monthEnd));
   }, [bookings, showAllMonths, viewKey]);
 
   const cells: (string | null)[] = [];
@@ -294,7 +293,7 @@ function BookingsPanel({ canDelete = true }: { canDelete?: boolean } = {}) {
                     <Badge variant={b.status === "cancelled" || b.status === "declined" ? "outline" : b.status === "confirmed" ? "default" : "secondary"}>{b.status}</Badge>
                     {b.cost != null && <Badge variant="outline">৳{Number(b.cost).toLocaleString()}</Badge>}
                   </div>
-                  <p className="text-xs text-muted-foreground">{formatStay(b.check_in)} → {formatStay(b.check_out)} · {b.total_guests} guest{b.total_guests !== 1 ? "s" : ""}{b.phone ? ` · ${b.phone}` : ""}</p>
+                  <p className="text-xs text-muted-foreground">{formatStay(b.check_in)} → {formatStay(b.check_out)} · {dayCountLabel(b.check_in, b.check_out)} · {b.total_guests} guest{b.total_guests !== 1 ? "s" : ""}{b.phone ? ` · ${b.phone}` : ""}</p>
                   {b.notes && <p className="text-sm text-muted-foreground mt-1 whitespace-pre-wrap">{b.notes}</p>}
                 </div>
                 <div className="flex gap-1">
@@ -313,9 +312,10 @@ function BookingsPanel({ canDelete = true }: { canDelete?: boolean } = {}) {
           <div className="space-y-4">
             <div><Label>Guest name</Label><Input value={form.guest_name} onChange={(e) => setForm({ ...form, guest_name: e.target.value })} maxLength={200} /></div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>Check-in</Label><Input type="datetime-local" value={form.check_in} onChange={(e) => setForm({ ...form, check_in: e.target.value, check_out: checkoutForCheckIn(e.target.value, form.check_out) })} /></div>
-              <div><Label>Check-out</Label><Input type="datetime-local" min={form.check_in} value={form.check_out} onChange={(e) => setForm({ ...form, check_out: e.target.value })} /></div>
+              <BookingDateInput label="Check-in" value={form.check_in} onChange={(value) => setForm({ ...form, check_in: value, check_out: checkoutForCheckIn(value, form.check_out) })} />
+              <BookingDateInput label="Check-out" min={form.check_in} value={form.check_out} onChange={(value) => setForm({ ...form, check_out: value })} />
             </div>
+            <p className="text-sm text-muted-foreground" aria-live="polite">Stay: {dayCountLabel(form.check_in, form.check_out)} · Noon-to-noon (Asia/Dhaka)</p>
             <div className="grid grid-cols-2 gap-3">
               <div><Label>Total guests</Label><Input type="number" min={1} value={form.total_guests} onChange={(e) => setForm({ ...form, total_guests: Number(e.target.value) })} /></div>
               <div><Label>Status</Label>
@@ -777,7 +777,7 @@ function ViewerBookings({ onSignOut }: { onSignOut: () => void }) {
   const [monthOffset, setMonthOffset] = useState(0);
   const [showAllMonths, setShowAllMonths] = useState(false);
 
-  const today = useMemo(() => new Date(), []);
+  const today = useMemo(() => calendarDate(new Date().toISOString()), []);
   const view = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
   const monthLabel = view.toLocaleString("en-US", { month: "long", year: "numeric" });
   const viewKey = `${view.getFullYear()}-${String(view.getMonth() + 1).padStart(2, "0")}`;
@@ -788,7 +788,7 @@ function ViewerBookings({ onSignOut }: { onSignOut: () => void }) {
     if (showAllMonths) return bookings;
     const monthStart = new Date(view.getFullYear(), view.getMonth(), 1);
     const monthEnd = new Date(view.getFullYear(), view.getMonth() + 1, 1);
-    return bookings.filter((b) => new Date(b.check_in) < monthEnd && (new Date(b.check_out) > monthStart || (new Date(b.check_in).getTime() === new Date(b.check_out).getTime() && new Date(b.check_in) >= monthStart)));
+    return bookings.filter((b) => bookedDays(b.check_in, b.check_out).some((day) => day >= monthStart && day < monthEnd));
   }, [bookings, showAllMonths, viewKey]);
 
   const cells: (string | null)[] = [];
@@ -886,7 +886,7 @@ function ViewerBookings({ onSignOut }: { onSignOut: () => void }) {
                       <div>
                         <div className="font-medium">{b.guest_name}</div>
                         <div className="text-sm text-muted-foreground mt-0.5">
-                          {b.check_in} → {b.check_out} · {b.total_guests} guest{b.total_guests === 1 ? "" : "s"}
+                          {formatStay(b.check_in)} → {formatStay(b.check_out)} · {dayCountLabel(b.check_in, b.check_out)} · {b.total_guests} guest{b.total_guests === 1 ? "" : "s"}
                         </div>
                         {b.notes && <div className="text-sm text-muted-foreground mt-1">{b.notes}</div>}
                       </div>
@@ -966,7 +966,7 @@ function UsersPanel() {
                       {u.is_admin ? <><Shield className="h-3 w-3 mr-1" />Admin</> : <>Viewer</>}
                     </Badge>
                   </div>
-                  <p className="text-xs text-muted-foreground">Added {new Date(u.created_at).toLocaleDateString()}</p>
+                  <p className="text-xs text-muted-foreground">Added {formatDhakaDate(u.created_at)}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-2">

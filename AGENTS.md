@@ -9,4 +9,4 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Keep booking calendar day enumeration in `src/lib/booking-dates.ts` so admin and public calendars agree on day-use reservations and exclusive overnight checkout dates.
+- Keep Dhaka booking counts, calendar day enumeration, and date formatting in `src/lib/booking-dates.ts` so calendars, forms and Sheets follow the same noon-to-noon rule.

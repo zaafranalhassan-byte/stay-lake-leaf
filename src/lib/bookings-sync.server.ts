@@ -1,3 +1,5 @@
+import { formatDhakaStay, stayDayCount } from "./booking-dates";
+
 // Full-replace the configured Google Sheets tab after a booking change.
 // Silently no-ops when the connector or spreadsheet is not configured.
 export async function syncBookingsToSheet(sb: any): Promise<void> {
@@ -13,10 +15,10 @@ export async function syncBookingsToSheet(sb: any): Promise<void> {
     .order("check_in", { ascending: true });
   if (error) throw error;
 
-  const header = ["ID", "Guest", "Guests", "Check-in", "Check-out", "Phone", "Notes", "Cost", "Status", "Created", "Updated"];
+  const header = ["ID", "Guest", "Guests", "Check-in", "Check-out", "Days", "Phone", "Notes", "Cost", "Status", "Created", "Updated"];
   const rows = (data ?? []).map((b: any) => [
-    b.id, b.guest_name, String(b.total_guests), b.check_in, b.check_out,
-    b.phone ?? "", b.notes ?? "", b.cost != null ? String(b.cost) : "", b.status, b.created_at, b.updated_at,
+    b.id, b.guest_name, String(b.total_guests), formatDhakaStay(b.check_in), formatDhakaStay(b.check_out), String(stayDayCount(b.check_in, b.check_out)),
+    b.phone ?? "", b.notes ?? "", b.cost != null ? String(b.cost) : "", b.status, formatDhakaStay(b.created_at), formatDhakaStay(b.updated_at),
   ]);
   const base = "https://connector-gateway.lovable.dev/google_sheets/v4";
   const headers = {

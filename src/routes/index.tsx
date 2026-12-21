@@ -20,7 +20,7 @@ import sunrise from "@/assets/sunrise.jpg";
 import exterior from "@/assets/exterior.jpg";
 import { getSiteContent } from "@/lib/content.functions";
 import { listReservedRanges, type ReservedRange } from "@/lib/bookings.functions";
-import { bookedDays } from "@/lib/booking-dates";
+import { bookedDays, calendarDate } from "@/lib/booking-dates";
 
 const ICONS: Record<string, LucideIcon> = {
   Leaf, Waves, Sailboat, Flame, Mountain, Sun, Wifi, Wind, Utensils, Refrigerator,
@@ -412,7 +412,7 @@ function Availability({ bundle }: { bundle: ContentBundle }) {
   const wa = whatsappUrl(c);
   const { data: ranges = [] } = useSuspenseQuery(reservedQuery());
   const [monthOffset, setMonthOffset] = useState(0);
-  const today = new Date();
+  const today = calendarDate(new Date().toISOString());
   const view = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
   const monthName = view.toLocaleString("en-US", { month: "long", year: "numeric" });
   const daysInMonth = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
