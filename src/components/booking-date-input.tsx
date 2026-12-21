@@ -34,7 +34,7 @@ export function BookingDateInput({ label, value, min, onChange }: {
             onSelect={(date) => {
               if (!date) return;
               const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-              change(`${key}T${time || "12:00"}`);
+              change(`${key}T${time || "11:00"}`);
               setOpen(false);
             }} className="pointer-events-auto" />
         </PopoverContent>

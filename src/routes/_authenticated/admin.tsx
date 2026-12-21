@@ -144,7 +144,7 @@ const localDayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${
 const emptyForm = (dayIso?: string): FormState => {
   const key = dayIso ?? toDhakaInput(new Date().toISOString()).slice(0, 10);
   const out = calendarDate(key); out.setDate(out.getDate() + 1);
-  return { guest_name: "", total_guests: 2, check_in: `${key}T15:00`, check_out: `${localDayKey(out)}T11:00`, phone: "", notes: "", cost: "", status: "confirmed" };
+  return { guest_name: "", total_guests: 2, check_in: `${key}T11:00`, check_out: `${localDayKey(out)}T11:00`, phone: "", notes: "", cost: "", status: "confirmed" };
 };
 
 function BookingsPanel({ canDelete = true }: { canDelete?: boolean } = {}) {
